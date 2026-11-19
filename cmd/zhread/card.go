@@ -318,6 +318,10 @@ type draft struct {
 	guid  string
 	added string
 	raws  []opt
+	// alt, for another context, which has no definitions of its own, is
+	// its card's dictForm: the word in the text's script, and its form in
+	// the other one that the card's ticked definitions give, or "".
+	alt [2]string
 }
 
 // refresh works out again the forms of another context, after it changes.
@@ -533,6 +537,42 @@ type forms struct {
 	wordS, wordT string
 }
 
+// dictForm is word's form in the other script as the ticked definitions
+// give it: the other headword of their dictionary rows, where those agree
+// on one. OpenCC turns 刮 into 颳 only in the phrases it lists, as 刮风,
+// so a card for 颳's sense, blow, would otherwise often have no
+// traditional form; and 刮去, scrape off, it turns into 颳去. Rows whose
+// headword in the text's script is not word, those of a standard form
+// that word is a variant of, do not count. It is "" when no ticked row
+// gives a form or two give different ones, and OpenCC's form then stands.
+func (dr *draft) dictForm(word string) string {
+	if len(dr.opts) == 0 {
+		if dr.alt[0] == word {
+			return dr.alt[1]
+		}
+		return ""
+	}
+	own, other := 1, 0
+	if dr.trad {
+		own, other = 0, 1
+	}
+	form := ""
+	for i, o := range dr.opts {
+		if !dr.sel[i] || o.row < 0 || o.row >= len(dr.g.Rows) {
+			continue
+		}
+		r := dr.g.Rows[o.row]
+		if r[own] != word || r[other] == "" {
+			continue
+		}
+		if form != "" && form != r[other] {
+			return ""
+		}
+		form = r[other]
+	}
+	return form
+}
+
 func (dr *draft) forms(conv convs) forms {
 	// indices into ed of the text's script and of the other
 	own, other := 0, 1
@@ -556,8 +596,21 @@ func (dr *draft) forms(conv convs) forms {
 		oc = append(append(append([]rune{}, pre...), w...), post...)
 		ows, owe = len(pre), len(pre)+len(w)
 	}
+	word := string(ctx[ws:we])
+	alt := dr.dictForm(word)
 	if e := dr.ed[other]; e != nil {
 		oc, ows, owe = e.text, e.ws, e.we
+	} else if alt != "" && alt != string(oc[ows:owe]) {
+		a := []rune(alt)
+		oc = slices.Concat(oc[:ows], a, oc[owe:])
+		owe = ows + len(a)
+	}
+	// the other contexts follow the ticks as the card's own does
+	for _, o := range dr.others {
+		if p := [2]string{word, alt}; o.alt != p {
+			o.alt = p
+			o.refresh(conv)
+		}
 	}
 	f := forms{ctxS: ctx, wsS: ws, weS: we, ctxT: oc, wsT: ows, weT: owe}
 	if dr.trad {

@@ -3431,7 +3431,14 @@ func (v *view) optLines(i int) []styled {
 	if dr.sel[i] {
 		box = "[x] "
 	}
-	ps := []piece{{box, stDef}, {v.reading(o.py) + "  ", stPinyin}}
+	ps := []piece{{box, stDef}}
+	// the forms the definition is of, as the pane heads its row, since
+	// those ticked decide the card's other script's: 颳（刮）
+	if o.row >= 0 && o.row < len(dr.g.Rows) {
+		r := dr.g.Rows[o.row]
+		ps = append(ps, piece{headword(r[0], r[1]) + "  ", stHead})
+	}
+	ps = append(ps, piece{v.reading(o.py) + "  ", stPinyin})
 	if o.src != "" {
 		ps = append(ps, piece{o.src + "  ", stHint})
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/caleb-lindgren/zhread/internal/opencc"
 	"github.com/caleb-lindgren/zhread/zhdict"
 	"github.com/gdamore/tcell/v2"
 )
@@ -2415,5 +2416,59 @@ func TestPickMany(t *testing.T) {
 	keys(v, "0")
 	if v.dr.which || v.dr.guid != "" {
 		t.Fatalf("0 did not cancel")
+	}
+}
+
+// TestDictForm checks that the ticked definitions' headwords give the
+// word's other form where OpenCC's differs: 刮 in 风一直在刮, which OpenCC
+// leaves as 刮, is 颳 with 颳's sense ticked, 刮 with 刮's, and OpenCC's
+// with both or neither; and that another context of the card follows, so
+// that 刮去, which OpenCC makes 颳去, is 刮去 with 刮's sense ticked.
+func TestDictForm(t *testing.T) {
+	dir := filepath.Join("..", "..", "dict", "opencc")
+	s2t, err := opencc.Load(dir, "s2tw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t2s, err := opencc.Load(dir, "tw2s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conv := convs{s2t, t2s}
+	g := zhdict.Group{Rows: [][zhdict.NFields]string{
+		{"刮", "刮", "gua1", "to scrape"},
+		{"颳", "刮", "gua1", "to blow (of the wind)"},
+	}, Zh: 0, Extra: []bool{false, false}}
+	dr := ctxDraft("风一直在<b>刮</b>。", "刮", false)
+	dr.g = g
+	dr.setOpts(func(zhdict.Group, int) bool { return true })
+	o := ctxDraft("他用刀<b>刮</b>去泥。", "刮", false)
+	dr.others, dr.osel = []*draft{o}, []bool{true}
+	cases := []struct {
+		sel         []bool
+		word, ctx   string
+		other, trad string
+	}{
+		{[]bool{false, false}, "刮", "風一直在刮。",
+			"他用刀颳去泥。", ""},
+		{[]bool{false, true}, "颳", "風一直在颳。",
+			"他用刀颳去泥。", "颳"},
+		{[]bool{true, false}, "刮", "風一直在刮。",
+			"他用刀刮去泥。", ""},
+		{[]bool{true, true}, "刮", "風一直在刮。",
+			"他用刀颳去泥。", ""},
+	}
+	for _, c := range cases {
+		dr.sel = c.sel
+		f := dr.forms(conv)
+		if f.wordT != c.word || string(f.ctxT) != c.ctx ||
+			string(o.ctxf.ctxT) != c.other {
+			t.Errorf("%v: %s %s %s", c.sel, f.wordT,
+				string(f.ctxT), string(o.ctxf.ctxT))
+		}
+		if n := dr.note(f, false, false); n[2] != c.trad {
+			t.Errorf("%v: Traditional %q, want %q", c.sel, n[2],
+				c.trad)
+		}
 	}
 }

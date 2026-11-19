@@ -285,7 +285,10 @@ The preview shows:
   what is ticked. A ticked sense's quotations go on the card if `x` is showing
   them when it is saved, and are shown under it in the preview. `t` shows or
   hides the other side's reading, here and on the card, as in the reader. The
-  reading comes from the first ticked one.
+  reading comes from the first ticked one. Each option starts with the forms of
+  the dictionary row it comes from, traditional and then, where it differs,
+  simplified, as the pane heads the row (颳（刮）), since the ticked ones decide
+  the word's form in the other script (below).
 - **Cards already made** for the same word, or for a word containing it or
   contained in it, in either script, with their context. When there are any,
   the first Enter does not save but asks again. For a card for the word itself,
@@ -331,13 +334,18 @@ insert mode out past the list, asks first when the card has been changed (a
 context edited or its edges moved, or a tick changed), and only `y` then throws
 the card away. The other script's context comes from OpenCC's s2tw or tw2s,
 chosen by which changes the paragraph more (see
-[dict/README.md](dict/README.md) for why OpenCC). When the word is the same in
-both scripts, the traditional fields are left empty and only the simplified
-cards are made; for a traditional text it is the simplified contexts that are
-left empty, and only the traditional cards are made. The source is the text's
-full path and the line, so a card can be traced back to its book from anywhere;
-it is kept in the card file but not shown on the card. The reading is followed
-by its zhuyin, "zǔ hé ㄗㄨˇ ㄏㄜˊ".
+[dict/README.md](dict/README.md) for why OpenCC). Where the ticked definitions'
+dictionary rows all give the word itself one form in the other script, that
+form replaces OpenCC's: OpenCC turns 刮 into 颳 only in the phrases it lists, as
+刮风, so 风一直在刮 with 颳's sense ticked gets 颳, and 他刮去泥 with 刮's sense ticked keeps
+刮 where OpenCC's 刮去 gives 颳去. When the rows give different forms, or none,
+OpenCC's stands; a context edited by hand in the other script keeps the edit.
+When the word is the same in both scripts, the traditional fields are left
+empty and only the simplified cards are made; for a traditional text it is the
+simplified contexts that are left empty, and only the traditional cards are
+made. The source is the text's full path and the line, so a card can be traced
+back to its book from anywhere; it is kept in the card file but not shown on
+the card. The reading is followed by its zhuyin, "zǔ hé ㄗㄨˇ ㄏㄜˊ".
 
 ## The card file
 
