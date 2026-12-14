@@ -403,6 +403,53 @@ func TestSelText(t *testing.T) {
 	}
 }
 
+// TestCopy checks "+y: by a clipboard command when one is installed, here
+// a stand-in xclip, and by OSC 52 when none is.
+func TestCopy(t *testing.T) {
+	v, s := newTestView(t, book)
+	bin := t.TempDir()
+	out := filepath.Join(bin, "out")
+	script := "#!/bin/sh\necho \"$*\" >" + out + ".args\n" +
+		"cat >" + out + ".tmp && mv " + out + ".tmp " + out + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "xclip"), []byte(script),
+		0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", ":0")
+	keys(v, "/讨论⏎vl\"+y")
+	if v.mode != normal {
+		t.Errorf("mode %d after \"+y, want normal", v.mode)
+	}
+	var got []byte
+	for range 100 {
+		if b, err := os.ReadFile(out); err == nil {
+			got = b
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if string(got) != "讨论" {
+		t.Errorf("xclip got %q, want 讨论", got)
+	}
+	if a, _ := os.ReadFile(out + ".args"); string(a) !=
+		"-selection clipboard -i\n" {
+		t.Errorf("xclip args %q", a)
+	}
+
+	// The cursor is left on 论, the selection's end.
+	t.Setenv("PATH", t.TempDir())
+	keys(v, "v\"*y")
+	if b := s.GetClipboardData(); string(b) != "论" {
+		t.Errorf("OSC 52 clipboard %q, want 论", b)
+	}
+	keys(v, "v\"x")
+	if !strings.Contains(v.msg, "no register") {
+		t.Errorf("\"x: msg %q", v.msg)
+	}
+}
+
 func TestBookmark(t *testing.T) {
 	v, _ := newTestView(t, book)
 	keys(v, "jjm")

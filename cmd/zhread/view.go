@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -87,7 +88,8 @@ type view struct {
 	ph      int  // rows of the definitions pane, rule included
 	pfrom   int  // the mode the prompt was opened from
 	pchar   rune // the prompt's kind: / to search, : for a command
-	pend    rune // first key of a two-key command (g)
+	pend    rune // first key of a two-key command (g, or " and a register)
+	reg     rune // the register, + or *, " named for the next command
 	undoAsk bool // u asked whether to undo the last card; y does
 	// undoBtn is that msg reports a card just saved, and is followed by
 	// an undo button, a click on which is u.
@@ -550,7 +552,7 @@ func isViKey(ev *tcell.EventKey) bool {
 	case tcell.KeyCtrlB, tcell.KeyCtrlF, tcell.KeyCtrlU, tcell.KeyCtrlD:
 		return true
 	case tcell.KeyRune:
-		const vi = "hjklwb{}0$GgJKvV*#123456789"
+		const vi = "hjklwb{}0$GgJKvV*#\"123456789"
 		return ev.Modifiers()&tcell.ModAlt == 0 &&
 			strings.ContainsRune(vi, ev.Rune())
 	}
@@ -1189,6 +1191,8 @@ var keyHelp = []helpKey{
 	{"Enter", "make a card for the word, or for the selection", ""},
 	{"u", "undo the last card made or updated (asks first)", ""},
 	{":>cmd", "in a selection: pipe it to a shell command", ""},
+	{"\"+y \"*y", "in a selection: copy it to the clipboard, the primary",
+		"v"},
 	{"m '", "bookmark this line, go to the bookmark", ""},
 	{"e", "hide or show English definitions", ""},
 	{"x", "show or hide quotations (on cards too)", ""},
@@ -1525,6 +1529,7 @@ func (v *view) key(ev *tcell.EventKey) {
 			}
 		}
 		v.mode, v.pend, v.count, v.help = normal, 0, 0, false
+		v.reg = 0
 		return
 	case tcell.KeyF1:
 		v.toggleHelp()
@@ -2060,10 +2065,22 @@ func (v *view) runeKey(r rune) {
 		v.gKey(r)
 		return
 	}
+	if v.pend == '"' {
+		v.pend = 0
+		if r == '+' || r == '*' {
+			v.reg = r
+		} else {
+			v.msg = "no register \"" + string(r) + "; \"+ and \"* " +
+				"are the clipboard"
+		}
+		return
+	}
 	if r >= '1' && r <= '9' || r == '0' && v.count > 0 {
 		v.count = v.count*10 + int(r-'0')
 		return
 	}
+	reg := v.reg
+	v.reg = 0
 	n, counted := max(v.count, 1), v.count > 0
 	v.count = 0
 	switch r {
@@ -2177,6 +2194,18 @@ func (v *view) runeKey(r rune) {
 		} else {
 			v.msg = what + "?  y: undo it  any other key: keep it"
 			v.undoAsk = true
+		}
+	case '"':
+		v.pend = '"'
+	case 'y':
+		switch {
+		case !v.selecting():
+			v.msg = "select what to copy first (v), then \"+y"
+		case reg == 0:
+			v.msg = "\"+y copies the selection to the clipboard"
+		default:
+			v.copySel(reg == '*')
+			v.mode = normal
 		}
 	case 'e':
 		v.showEn = !v.showEn
@@ -2400,6 +2429,52 @@ func (v *view) selText() string {
 		}
 	}
 	return sb.String()
+}
+
+// copySel puts the selection on the clipboard, or with primary on X's
+// primary selection, by the first of the commands vis-clipboard uses
+// (wl-copy under Wayland, xclip or xsel under X, pbcopy on macOS) that is
+// installed; with none, by asking the terminal, with OSC 52, which works
+// over ssh but only in a terminal that allows it.
+func (v *view) copySel(primary bool) {
+	text := v.selText()
+	name := "the clipboard"
+	if primary {
+		name = "the primary selection"
+	}
+	if cmd := clipCmd(primary); cmd != "" {
+		v.pipe(cmd, text)
+		v.msg = "copied to " + name
+		return
+	}
+	v.s.SetClipboard([]byte(text))
+	v.msg = "copied to the terminal's clipboard (OSC 52): no wl-copy, " +
+		"xclip, xsel or pbcopy"
+}
+
+// clipCmd is the shell command copySel pipes the text to, or "" when none
+// is installed. macOS has no primary selection, and pbcopy stands in.
+func clipCmd(primary bool) string {
+	sel := map[bool][3]string{
+		false: {"", "clipboard", "--clipboard"},
+		true:  {" --primary", "primary", "--primary"},
+	}[primary]
+	var cands []string
+	if os.Getenv("WAYLAND_DISPLAY") != "" {
+		cands = append(cands, "wl-copy"+sel[0])
+	}
+	if os.Getenv("DISPLAY") != "" {
+		cands = append(cands, "xclip -selection "+sel[1]+" -i",
+			"xsel "+sel[2]+" --input")
+	}
+	cands = append(cands, "pbcopy")
+	for _, c := range cands {
+		prog, _, _ := strings.Cut(c, " ")
+		if _, err := exec.LookPath(prog); err == nil {
+			return c
+		}
+	}
+	return ""
 }
 
 // pipeDone reports a piped command's failure to the event loop.

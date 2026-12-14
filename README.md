@@ -99,6 +99,7 @@ means there is none.
 | search for the word under the cursor                | —                  | `* #`                          | —                                               |
 | select                                              | Shift-arrows       | `v V`                          | drag                                            |
 | end a selection                                     | Esc                | Esc                            | click                                           |
+| copy the selection to the clipboard                 | —                  | `"+y`                          | —                                               |
 | make a card for the word or selection               | Enter              | Enter                          | double-click a word; click "Enter: make a card" |
 | undo the last card                                  | `u`                | `u`                            | click undo, after saving; or menu               |
 | show or hide English definitions                    | `e`                | `e`                            | click `e` on the definitions' rule              |

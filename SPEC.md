@@ -117,6 +117,7 @@ without true color. The full list of keys:
 | Enter               | make a card for the word, or for the selection       |
 | `u`                 | undo this session's last card or update (asks `y`)   |
 | `:>cmd`             | in `v` or `V`: pipe the selection to `cmd`           |
+| `"+y`, `"*y`        | in `v` or `V`: copy it to the clipboard, the primary |
 | `m`, `'`            | bookmark this line, go to the bookmark               |
 | `e`                 | hide or show English definitions (shown at start)    |
 | `x`                 | show or hide quotations                              |
@@ -209,6 +210,14 @@ it is meant for commands that open a window of their own, such as
 of its own, so it outlives zhread, and its output is discarded; if it
 fails, the end of what it wrote to stderr is shown in the status line. A
 search in visual mode moves the end of the selection, as in vi.
+
+`"+y` copies the selection to the clipboard, and `"*y` to X's primary
+selection, as in vis, and ends the selection. Like vis-clipboard, it pipes
+the text to the first of wl-copy (under Wayland), xclip or xsel (under X),
+and pbcopy that is installed, as `:>cmd` does; with none, it asks the
+terminal to set its clipboard with OSC 52, which works over ssh where the
+terminal allows it. There is no paste, so `y` without a register only says
+how to copy.
 
 The bookmark is one per file: setting it replaces the old one, and opening the
 file goes to it. Bookmarks are kept in `$XDG_STATE_HOME/zhread/bookmarks`
